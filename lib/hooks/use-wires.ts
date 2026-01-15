@@ -2,7 +2,8 @@
 
 import { useCallback } from 'react'
 import { useCanvasStore } from '@/lib/store/canvas-store'
-export type { Wire } from '@/lib/store/canvas-store'
+import type { Wire } from '@/lib/store/canvas-store'
+export type { Wire }
 
 interface UseWiresOptions {
     canvasId: string

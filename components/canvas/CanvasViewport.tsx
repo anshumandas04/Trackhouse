@@ -272,7 +272,7 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
             if (
                 document.activeElement instanceof HTMLInputElement ||
                 document.activeElement instanceof HTMLTextAreaElement ||
-                document.activeElement?.isContentEditable
+                (document.activeElement as HTMLElement)?.isContentEditable
             ) {
                 return
             }

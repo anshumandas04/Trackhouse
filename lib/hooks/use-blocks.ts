@@ -2,7 +2,8 @@
 
 import { useCallback } from 'react'
 import { useCanvasStore } from '@/lib/store/canvas-store'
-export type { Block } from '@/lib/store/canvas-store'
+import type { Block } from '@/lib/store/canvas-store'
+export type { Block }
 
 interface UseBlocksOptions {
     canvasId: string
