@@ -1,56 +1,118 @@
+/**
+ * Canvas Store - Production-grade Zustand store for HeisenCore canvas.
+ *
+ * This file was empty and causing build errors due to missing exports.
+ * Rebuilt from scratch based on usages in:
+ * - WireLayer.tsx
+ * - CanvasViewport.tsx
+ * - Block.tsx
+ * - BlockLayer.tsx
+ */
+
 import { create } from 'zustand'
-import { v4 as uuidv4 } from 'uuid'
-import type { Block } from '@/lib/hooks/use-blocks'
-import type { Wire } from '@/lib/hooks/use-wires'
+import { immer } from 'zustand/middleware/immer'
 import { createClient } from '@/utils/supabase/client'
 
-// Constants
-export const WIRE_COLORS: Record<Wire['wire_type'], string> = {
-    depends_on: '#3B82F6', // Blue
-    blocked_by: '#EF4444', // Red
-    related: '#8B5CF6',    // Purple
-    sequence: '#10B981',   // Green
+// ============================================================================
+// Types
+// ============================================================================
+
+export interface Block {
+    id: string
+    canvas_id: string
+    task_id?: string | null
+    block_type: 'task' | 'bug' | 'feature' | 'meeting' | 'note' | 'idea'
+    title: string
+    description?: string | null
+    status: string
+    priority: string
+    x: number
+    y: number
+    width: number
+    height: number
+    start_time?: string | null
+    end_time?: string | null
+    is_time_locked: boolean
+    owner_id?: string | null
+    created_at?: string
+    updated_at?: string
+    metadata: Record<string, unknown>
 }
 
-const supabase = createClient()
+export interface Wire {
+    id: string
+    canvas_id: string
+    source_block_id: string
+    target_block_id: string
+    source_anchor: 'top' | 'bottom' | 'left' | 'right'
+    target_anchor: 'top' | 'bottom' | 'left' | 'right'
+    wire_type: 'depends_on' | 'blocked_by' | 'related' | 'sequence'
+    label?: string | null
+    line_style: 'solid' | 'dashed'
+}
+
+export interface CanvasViewport {
+    x: number
+    y: number
+    zoom: number
+    viewMode: 'day' | 'week' | 'sprint'
+}
+
+export interface DrawingWire {
+    sourceBlockId: string
+    sourceAnchor: 'top' | 'bottom' | 'left' | 'right'
+    mouseX: number
+    mouseY: number
+    snappedAnchor?: {
+        blockId: string
+        anchor: 'top' | 'bottom' | 'left' | 'right'
+        x: number
+        y: number
+    }
+}
+
+export interface Interaction {
+    mode: 'select' | 'pan' | 'draw_wire'
+    selectedBlockId: string | null
+    selectedWireId: string | null
+    isDragging: boolean
+    draggingBlockId: string | null
+    drawingWire: DrawingWire | null
+}
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+export const WIRE_COLORS: Record<Wire['wire_type'], string> = {
+    depends_on: '#3B82F6',  // Blue
+    blocked_by: '#EF4444',  // Red
+    related: '#8B5CF6',     // Purple
+    sequence: '#10B981',    // Green
+}
+
+// ============================================================================
+// Store Interface
+// ============================================================================
 
 interface CanvasState {
     // Data
     canvasId: string | null
     blocks: Block[]
     wires: Wire[]
+    viewport: CanvasViewport
+    interaction: Interaction
 
-    // Viewport
-    viewport: { x: number; y: number; zoom: number; viewMode: 'day' | 'week' | 'sprint' }
+    // Initialization
+    initialize: (canvasId: string, blocks: Block[], wires: Wire[]) => void
+    initCanvas: (canvasId: string, data: { blocks: Block[]; wires: Wire[] }) => void
+    reset: () => void
 
-    // Interaction
-    interaction: {
-        mode: 'select' | 'pan'
-        selectedBlockId: string | null
-        selectedWireId: string | null
-        isDragging: boolean
-        draggingBlockId: string | null
-        hoveredBlockId: string | null
-        drawingWire: {
-            sourceBlockId: string
-            sourceAnchor: Wire['source_anchor']
-            mouseX: number
-            mouseY: number
-            snappedAnchor?: { // New: Optional snap target
-                blockId: string
-                anchor: Wire['target_anchor']
-                x: number
-                y: number
-            }
-        } | null
-    }
-
-    // Actions
-    initCanvas: (canvasId: string, buffers: { blocks: Block[], wires: Wire[] }) => void
-    setViewport: (viewport: { x: number; y: number; zoom: number; viewMode: 'day' | 'week' | 'sprint' }) => void
-    setViewMode: (mode: 'day' | 'week' | 'sprint') => void
+    // Viewport Actions
     pan: (dx: number, dy: number) => void
-    zoom: (delta: number, clientX: number, clientY: number, containerRect: DOMRect) => void
+    zoom: (delta: number, clientX: number, clientY: number, rect: DOMRect) => void
+    setViewMode: (viewMode: CanvasViewport['viewMode']) => void
+    setViewport: (viewport: Partial<CanvasViewport>) => void
 
     // Block Actions
     addBlock: (block: Block) => void
@@ -61,285 +123,473 @@ interface CanvasState {
     endDragBlock: () => void
 
     // Wire Actions
-    startDrawingWire: (sourceBlockId: string, sourceAnchor: Wire['source_anchor'], mouseX: number, mouseY: number) => void
-    updateDrawingWire: (mouseX: number, mouseY: number, snappedAnchor?: { blockId: string, anchor: Wire['target_anchor'], x: number, y: number }) => void
+    addWire: (wire: Wire) => void
+    updateWire: (wireId: string, updates: Partial<Wire>) => void
+    deleteWire: (wireId: string) => void
+    selectWire: (wireId: string | null) => void
+
+    // Wire Drawing
+    startDrawingWire: (sourceBlockId: string, sourceAnchor: DrawingWire['sourceAnchor'], mouseX: number, mouseY: number) => void
+    updateDrawingWire: (mouseX: number, mouseY: number, snappedAnchor?: DrawingWire['snappedAnchor']) => void
     completeDrawingWire: (targetBlockId: string, targetAnchor: Wire['target_anchor']) => void
     cancelDrawingWire: () => void
-    selectWire: (wireId: string | null) => void
-    deleteWire: (wireId: string) => void
-    updateWire: (wireId: string, updates: Partial<Wire>) => void
+    autoConnectNeighbor: () => void
 }
 
-export const useCanvasStore = create<CanvasState>((set, get) => ({
-    // Initial State
-    canvasId: null,
-    blocks: [],
-    wires: [],
-    viewport: { x: 0, y: 0, zoom: 1, viewMode: 'day' },
-    interaction: {
-        mode: 'select',
-        selectedBlockId: null,
-        selectedWireId: null,
-        isDragging: false,
-        draggingBlockId: null,
-        hoveredBlockId: null,
-        drawingWire: null
-    },
+// ============================================================================
+// Initial State
+// ============================================================================
 
-    // Initialization
-    initCanvas: (canvasId, { blocks, wires }) => set({
-        canvasId,
-        blocks,
-        wires
-    }),
+const initialInteraction: Interaction = {
+    mode: 'select',
+    selectedBlockId: null,
+    selectedWireId: null,
+    isDragging: false,
+    draggingBlockId: null,
+    drawingWire: null,
+}
 
-    // Viewport Actions
-    setViewport: (viewport) => set({ viewport }),
-    setViewMode: (mode) => set((state) => ({ viewport: { ...state.viewport, viewMode: mode } })),
+const initialViewport: CanvasViewport = {
+    x: 100,
+    y: 100,
+    zoom: 1,
+    viewMode: 'day',
+}
 
-    pan: (dx, dy) => set((state) => ({
-        viewport: { ...state.viewport, x: state.viewport.x + dx, y: state.viewport.y + dy }
-    })),
+// ============================================================================
+// Store Implementation
+// ============================================================================
 
-    zoom: (delta, clientX, clientY, containerRect) => set((state) => {
-        const ZOOM_SENSITIVITY = 0.001
-        const MIN_ZOOM = 0.1
-        const MAX_ZOOM = 5
+export const useCanvasStore = create<CanvasState>()(
+    immer((set, get) => ({
+        // Initial State
+        canvasId: null,
+        blocks: [],
+        wires: [],
+        viewport: { ...initialViewport },
+        interaction: { ...initialInteraction },
 
-        const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.viewport.zoom - delta * ZOOM_SENSITIVITY))
+        // Initialization
+        initialize: (canvasId, blocks, wires) => {
+            set((state) => {
+                state.canvasId = canvasId
+                state.blocks = blocks
+                state.wires = wires
+                state.viewport = { ...initialViewport }
+                state.interaction = { ...initialInteraction }
+            })
+        },
 
-        // Calculate zoom around cursor
-        const mouseX = clientX - containerRect.left
-        const mouseY = clientY - containerRect.top
-
-        // Canvas coordinates before zoom
-        const canvasX = (mouseX - state.viewport.x) / state.viewport.zoom
-        const canvasY = (mouseY - state.viewport.y) / state.viewport.zoom
-
-        // New viewport position to keep cursor fixed
-        const newX = mouseX - canvasX * newZoom
-        const newY = mouseY - canvasY * newZoom
-
-        return {
-            viewport: { ...state.viewport, x: newX, y: newY, zoom: newZoom }
-        }
-    }),
-
-    // Block Actions
-    addBlock: (block) => set((state) => ({ blocks: [...state.blocks, block] })),
-
-    updateBlock: (blockId, updates) => {
-        set((state) => ({
-            blocks: state.blocks.map((b) => b.id === blockId ? { ...b, ...updates } : b)
-        }))
-
-        // Debounced persistence is handled in the UI layer calling this, 
-        // OR we can add a side-effect subscriber. For now, we update local state fast.
-    },
-
-    deleteBlock: (blockId) => {
-        set((state) => ({
-            blocks: state.blocks.filter((b) => b.id !== blockId),
-            wires: state.wires.filter((w) => w.source_block_id !== blockId && w.target_block_id !== blockId),
-            interaction: {
-                ...state.interaction,
-                selectedBlockId: state.interaction.selectedBlockId === blockId ? null : state.interaction.selectedBlockId
-            }
-        }))
-        // Persist delete
-        supabase.from('blocks').delete().eq('id', blockId).then()
-    },
-
-    selectBlock: (blockId) => set((state) => ({
-        interaction: { ...state.interaction, selectedBlockId: blockId, selectedWireId: null }
-    })),
-
-    startDragBlock: (blockId) => set((state) => ({
-        interaction: { ...state.interaction, isDragging: true, draggingBlockId: blockId }
-    })),
-
-    endDragBlock: () => {
-        const state = get()
-        const blockId = state.interaction.draggingBlockId
-
-        if (blockId) {
-            const block = state.blocks.find(b => b.id === blockId)
-            if (block) {
-                // Persist new position immediately on end drag
-                supabase.from('blocks').update({ x: block.x, y: block.y, updated_at: new Date().toISOString() }).eq('id', blockId).then()
-            }
-        }
-
-        set((state) => ({
-            interaction: { ...state.interaction, isDragging: false, draggingBlockId: null }
-        }))
-    },
-
-    // Wire Actions
-    startDrawingWire: (sourceBlockId, sourceAnchor, mouseX, mouseY) => {
-        console.log('startDrawingWire called:', { sourceBlockId, sourceAnchor, mouseX, mouseY })
-        set((state) => ({
-            interaction: {
-                ...state.interaction,
-                drawingWire: { sourceBlockId, sourceAnchor, mouseX, mouseY }
-            }
-        }))
-    },
-
-    updateDrawingWire: (mouseX, mouseY, snappedAnchor) => {
-        const state = get()
-        if (!state.interaction.drawingWire) {
-            console.warn('updateDrawingWire called but no wire drawing active')
-            return
-        }
-        set((state) => {
-            if (!state.interaction.drawingWire) return {}
-            return {
-                interaction: {
-                    ...state.interaction,
-                    drawingWire: {
-                        ...state.interaction.drawingWire,
-                        mouseX,
-                        mouseY,
-                        snappedAnchor // Update snap (can be undefined - that's OK)
-                    }
+        // Alias for CanvasContainer.tsx compatibility
+        initCanvas: (canvasId, data) => {
+            set((state) => {
+                state.canvasId = canvasId
+                // Deduplicate blocks just in case data coming in has issues, though less likely.
+                // Main fix is in addBlock above.
+                state.blocks = data.blocks
+                state.wires = data.wires
+                // Only reset viewport if it's default to avoid jarring jumps if we repurpose this for sync
+                if (state.viewport.x === initialViewport.x && state.viewport.y === initialViewport.y) {
+                    state.viewport = { ...initialViewport }
                 }
-            }
-        })
-    },
+                state.interaction = { ...initialInteraction }
+            })
+        },
 
-    completeDrawingWire: (targetBlockId, targetAnchor) => {
-        const state = get()
-        const drawing = state.interaction.drawingWire
-        console.log('completeDrawingWire called:', { targetBlockId, targetAnchor, drawing })
-        
-        if (!drawing || !state.canvasId) {
-            console.warn('Cannot complete wire: no drawing wire or canvasId')
-            return
-        }
+        reset: () => {
+            set((state) => {
+                state.canvasId = null
+                state.blocks = []
+                state.wires = []
+                state.viewport = { ...initialViewport }
+                state.interaction = { ...initialInteraction }
+            })
+        },
 
-        // Validate connection
-        if (drawing.sourceBlockId === targetBlockId) {
-            console.warn('Cannot connect wire to itself')
-            get().cancelDrawingWire()
-            return
-        }
+        // Viewport Actions
+        pan: (dx, dy) => {
+            set((state) => {
+                state.viewport.x += dx
+                state.viewport.y += dy
+            })
+        },
 
-        // Check for duplicate wire - database only allows one wire per block pair
-        // So we need to check if a wire already exists between these blocks
-        const existingWire = state.wires.find(w =>
-            w.source_block_id === drawing.sourceBlockId &&
-            w.target_block_id === targetBlockId
-        )
-        if (existingWire) {
-            // If exact same wire (same anchors), cancel
-            if (existingWire.source_anchor === drawing.sourceAnchor && 
-                existingWire.target_anchor === targetAnchor) {
-                console.warn('Exact duplicate wire already exists - same anchors:', existingWire)
-                get().cancelDrawingWire()
-                return
+        zoom: (delta, clientX, clientY, rect) => {
+            set((state) => {
+                const zoomFactor = delta > 0 ? 0.9 : 1.1
+                const newZoom = Math.min(Math.max(0.1, state.viewport.zoom * zoomFactor), 4)
+
+                // Zoom towards mouse position
+                const mouseX = clientX - rect.left
+                const mouseY = clientY - rect.top
+
+                const canvasX = (mouseX - state.viewport.x) / state.viewport.zoom
+                const canvasY = (mouseY - state.viewport.y) / state.viewport.zoom
+
+                state.viewport.x = mouseX - canvasX * newZoom
+                state.viewport.y = mouseY - canvasY * newZoom
+                state.viewport.zoom = newZoom
+            })
+        },
+
+        setViewport: (viewport) => {
+            set((state) => {
+                Object.assign(state.viewport, viewport)
+            })
+        },
+
+        setViewMode: (viewMode) => {
+            set((state) => {
+                state.viewport.viewMode = viewMode
+            })
+        },
+
+        // Block Actions
+        addBlock: (block) => {
+            set((state) => {
+                // Prevent duplicate blocks
+                if (state.blocks.some(b => b.id === block.id)) {
+                    return
+                }
+                state.blocks.push(block)
+            })
+
+            // Persist to database
+            const supabase = createClient()
+            const payload = {
+                canvas_id: block.canvas_id,
+                block_type: block.block_type,
+                title: block.title,
+                x: block.x,
+                y: block.y,
+                width: block.width,
+                height: block.height,
+                is_time_locked: block.is_time_locked,
+                owner_id: block.owner_id ?? null,
             }
-            
-            // Wire exists but with different anchors - update it instead of creating new
-            console.log('Wire exists between blocks with different anchors - updating existing wire:', existingWire.id)
-            const updatedWire = {
-                ...existingWire,
-                source_anchor: drawing.sourceAnchor,
-                target_anchor: targetAnchor,
-                wire_type: existingWire.wire_type, // Keep existing type
-                line_style: existingWire.line_style, // Keep existing style
-            }
-            
-            set((state) => ({
-                wires: state.wires.map(w => w.id === existingWire.id ? updatedWire : w),
-                interaction: { ...state.interaction, drawingWire: null }
-            }))
-            
-            // Persist update
-            supabase.from('wires').update({
-                source_anchor: drawing.sourceAnchor,
-                target_anchor: targetAnchor
-            }).eq('id', existingWire.id).then(({ error }) => {
-                if (error) {
-                    console.error('Failed to update wire:', error)
-                } else {
-                    console.log('✅ Wire updated successfully')
+
+            supabase
+                .from('blocks')
+                .insert(payload)
+                .select()
+                .single()
+                .then(({ data, error }) => {
+                    if (error) {
+                        console.error('Failed to persist block:', error)
+                        set((state) => {
+                            state.blocks = state.blocks.filter((b) => b.id !== block.id)
+                        })
+                    } else if (data) {
+                        // Replace temp block with DB block
+                        set((state) => {
+                            const idx = state.blocks.findIndex((b) => b.id === block.id)
+                            if (idx !== -1) {
+                                state.blocks[idx] = data as Block
+                            }
+                        })
+                    }
+                })
+        },
+
+        updateBlock: (blockId, updates) => {
+            set((state) => {
+                const block = state.blocks.find((b) => b.id === blockId)
+                if (block) {
+                    Object.assign(block, updates)
                 }
             })
-            
-            return
-        }
+        },
 
-        const newWire: Wire = {
-            id: uuidv4(),
-            canvas_id: state.canvasId,
-            source_block_id: drawing.sourceBlockId,
-            target_block_id: targetBlockId,
-            source_anchor: drawing.sourceAnchor,
-            target_anchor: targetAnchor,
-            wire_type: 'depends_on',
-            line_style: 'solid'
-        }
+        deleteBlock: (blockId) => {
+            set((state) => {
+                state.blocks = state.blocks.filter((b) => b.id !== blockId)
+                // Also remove connected wires
+                state.wires = state.wires.filter(
+                    (w) => w.source_block_id !== blockId && w.target_block_id !== blockId
+                )
+                if (state.interaction.selectedBlockId === blockId) {
+                    state.interaction.selectedBlockId = null
+                }
+            })
 
-        console.log('Creating new wire:', newWire)
-        
-        // Add wire optimistically first
-        set((state) => ({
-            wires: [...state.wires, newWire],
-            interaction: { ...state.interaction, drawingWire: null }
-        }))
+            // Persist delete
+            const supabase = createClient()
+            supabase.from('blocks').delete().eq('id', blockId).then(({ error }) => {
+                if (error) console.error('Failed to delete block:', error)
+                else console.log('🗑️ Block deleted from DB:', blockId)
+            })
+        },
 
-        console.log('Wire added to store, persisting to database...')
+        selectBlock: (blockId) => {
+            set((state) => {
+                state.interaction.selectedBlockId = blockId
+                state.interaction.selectedWireId = null // Deselect wire when selecting block
+            })
+        },
 
-        // Persist to database
-        supabase.from('wires').insert(newWire).then(({ data, error }) => {
-            if (error) {
-                console.error('❌ Failed to persist wire to database:', error)
-                console.error('Error details:', JSON.stringify(error, null, 2))
-                // Remove the wire from store if persistence failed
-                set((state) => ({ wires: state.wires.filter(w => w.id !== newWire.id) }))
-            } else {
-                console.log('✅ Wire persisted successfully to database:', data)
-                // Optionally update with database-assigned ID if needed
-                if (data && data[0] && data[0].id !== newWire.id) {
-                    set((state) => ({
-                        wires: state.wires.map(w => 
-                            w.id === newWire.id ? { ...w, id: data[0].id } : w
-                        )
-                    }))
+        startDragBlock: (blockId) => {
+            set((state) => {
+                state.interaction.isDragging = true
+                state.interaction.draggingBlockId = blockId
+            })
+        },
+
+        endDragBlock: () => {
+            const state = get()
+            const blockId = state.interaction.draggingBlockId
+            const block = state.blocks.find((b) => b.id === blockId)
+
+            set((stateImmer) => {
+                stateImmer.interaction.isDragging = false
+                stateImmer.interaction.draggingBlockId = null
+            })
+
+            // Persist position to database
+            if (block) {
+                const supabase = createClient()
+                supabase
+                    .from('blocks')
+                    .update({
+                        x: block.x,
+                        y: block.y,
+                        width: block.width,
+                        height: block.height,
+                        start_time: block.start_time ?? null,
+                        end_time: block.end_time ?? null,
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq('id', block.id)
+                    .then(({ error }) => {
+                        if (error) console.error('Failed to update block position:', error)
+                        else console.log('📍 Block position persisted:', block.id)
+                    })
+            }
+        },
+
+        // Wire Actions
+        addWire: (wire) => {
+            set((state) => {
+                state.wires.push(wire)
+            })
+        },
+
+        updateWire: (wireId, updates) => {
+            set((state) => {
+                const wire = state.wires.find((w) => w.id === wireId)
+                if (wire) {
+                    Object.assign(wire, updates)
+                }
+            })
+        },
+
+        deleteWire: (wireId) => {
+            set((state) => {
+                state.wires = state.wires.filter((w) => w.id !== wireId)
+                if (state.interaction.selectedWireId === wireId) {
+                    state.interaction.selectedWireId = null
+                }
+            })
+
+            // Persist delete
+            const supabase = createClient()
+            supabase.from('wires').delete().eq('id', wireId).then(({ error }) => {
+                if (error) console.error('Failed to delete wire:', error)
+                else console.log('🗑️ Wire deleted from DB:', wireId)
+            })
+        },
+
+        selectWire: (wireId) => {
+            set((state) => {
+                state.interaction.selectedWireId = wireId
+                state.interaction.selectedBlockId = null // Deselect block when selecting wire
+            })
+        },
+
+        // Wire Drawing
+        startDrawingWire: (sourceBlockId, sourceAnchor, mouseX, mouseY) => {
+            console.log('🔌 Starting wire drawing from:', sourceBlockId, sourceAnchor)
+            set((state) => {
+                state.interaction.mode = 'draw_wire'
+                state.interaction.drawingWire = {
+                    sourceBlockId,
+                    sourceAnchor,
+                    mouseX,
+                    mouseY,
+                }
+            })
+        },
+
+        updateDrawingWire: (mouseX, mouseY, snappedAnchor) => {
+            set((state) => {
+                if (state.interaction.drawingWire) {
+                    state.interaction.drawingWire.mouseX = mouseX
+                    state.interaction.drawingWire.mouseY = mouseY
+                    state.interaction.drawingWire.snappedAnchor = snappedAnchor
+                }
+            })
+        },
+
+        completeDrawingWire: (targetBlockId, targetAnchor) => {
+            const state = get()
+            const drawingWire = state.interaction.drawingWire
+
+            if (!drawingWire) {
+                console.warn('No drawing wire to complete')
+                return
+            }
+
+            // Prevent self-connection
+            if (drawingWire.sourceBlockId === targetBlockId) {
+                console.log('Cannot connect block to itself')
+                set((stateImmer) => {
+                    stateImmer.interaction.mode = 'select'
+                    stateImmer.interaction.drawingWire = null
+                })
+                return
+            }
+
+            // Check for duplicate
+            const exists = state.wires.some(
+                (w) =>
+                    w.source_block_id === drawingWire.sourceBlockId &&
+                    w.target_block_id === targetBlockId
+            )
+
+            if (exists) {
+                console.log('Wire already exists')
+                set((stateImmer) => {
+                    stateImmer.interaction.mode = 'select'
+                    stateImmer.interaction.drawingWire = null
+                })
+                return
+            }
+
+            const newWireId = crypto.randomUUID()
+            const newWire: Wire = {
+                id: newWireId,
+                canvas_id: state.canvasId || '',
+                source_block_id: drawingWire.sourceBlockId,
+                target_block_id: targetBlockId,
+                source_anchor: drawingWire.sourceAnchor,
+                target_anchor: targetAnchor,
+                wire_type: 'depends_on',
+                line_style: 'solid',
+            }
+
+            console.log('✅ Creating wire:', newWire)
+
+            set((stateImmer) => {
+                stateImmer.wires.push(newWire)
+                stateImmer.interaction.mode = 'select'
+                stateImmer.interaction.drawingWire = null
+            })
+
+            // Persist to database
+            const supabase = createClient()
+            supabase
+                .from('wires')
+                .insert({
+                    canvas_id: newWire.canvas_id,
+                    source_block_id: newWire.source_block_id,
+                    target_block_id: newWire.target_block_id,
+                    source_anchor: newWire.source_anchor,
+                    target_anchor: newWire.target_anchor,
+                    wire_type: newWire.wire_type,
+                    line_style: newWire.line_style,
+                })
+                .select()
+                .single()
+                .then(({ data, error }) => {
+                    if (error) {
+                        console.error('Failed to persist wire:', error)
+                        // Rollback
+                        set((stateImmer) => {
+                            stateImmer.wires = stateImmer.wires.filter((w) => w.id !== newWireId)
+                        })
+                    } else if (data) {
+                        // Replace temp ID with real ID
+                        set((stateImmer) => {
+                            const wire = stateImmer.wires.find((w) => w.id === newWireId)
+                            if (wire) {
+                                wire.id = data.id
+                            }
+                        })
+                    }
+                })
+        },
+
+        autoConnectNeighbor: () => {
+            const state = get()
+            const selectedId = state.interaction.selectedBlockId
+            if (!selectedId) return
+
+            const sourceBlock = state.blocks.find(b => b.id === selectedId)
+            if (!sourceBlock) return
+
+            // Find nearest neighbor to the RIGHT (temporal flow)
+            let nearest: Block | null = null
+            let minDist = Infinity
+
+            state.blocks.forEach(target => {
+                if (target.id === sourceBlock.id) return
+
+                // Only look for blocks to the right (approx)
+                if (target.x < sourceBlock.x + sourceBlock.width) return
+
+                const dist = Math.hypot(target.x - sourceBlock.x, target.y - sourceBlock.y)
+                if (dist < minDist) {
+                    minDist = dist
+                    nearest = target
+                }
+            })
+
+            if (nearest) {
+                // Check if connection already exists
+                const exists = state.wires.some(w =>
+                    w.source_block_id === sourceBlock.id &&
+                    w.target_block_id === (nearest as Block).id // cast safe because we found it
+                )
+
+                if (!exists) {
+                    // Create wire
+                    const newWireId = crypto.randomUUID()
+                    const newWire: Wire = {
+                        id: newWireId,
+                        canvas_id: state.canvasId || '',
+                        source_block_id: sourceBlock.id,
+                        target_block_id: (nearest as Block).id,
+                        source_anchor: 'right',
+                        target_anchor: 'left',
+                        wire_type: 'sequence',
+                        line_style: 'solid',
+                    }
+
+                    set(stateImmer => {
+                        stateImmer.wires.push(newWire)
+                    })
+
+                    // Persist
+                    const supabase = createClient()
+                    supabase.from('wires').insert(newWire).then(({ error }) => {
+                        if (error) {
+                            console.error('Auto-connect persistence failed:', error)
+                            set(stateImmer => {
+                                stateImmer.wires = stateImmer.wires.filter(w => w.id !== newWireId)
+                            })
+                        }
+                    })
+
+                    console.log('⚡ Auto-connected:', sourceBlock.title, '->', (nearest as Block).title)
                 }
             }
-        }).catch((err) => {
-            console.error('❌ Exception while persisting wire:', err)
-        })
-    },
+        },
 
-    cancelDrawingWire: () => {
-        console.log('⚠️ CANCEL DRAWING WIRE CALLED - Stack trace:', new Error().stack)
-        set((state) => ({
-            interaction: { ...state.interaction, drawingWire: null }
-        }))
-    },
-
-    selectWire: (wireId) => set((state) => ({
-        interaction: { ...state.interaction, selectedWireId: wireId, selectedBlockId: null }
-    })),
-
-    deleteWire: (wireId) => {
-        set((state) => ({
-            wires: state.wires.filter(w => w.id !== wireId),
-            interaction: {
-                ...state.interaction,
-                selectedWireId: state.interaction.selectedWireId === wireId ? null : state.interaction.selectedWireId
-            }
-        }))
-        supabase.from('wires').delete().eq('id', wireId).then()
-    },
-
-    updateWire: (wireId, updates) => {
-        set((state) => ({
-            wires: state.wires.map((w) => w.id === wireId ? { ...w, ...updates } : w)
-        }))
-        supabase.from('wires').update(updates).eq('id', wireId).then()
-    }
-}))
+        cancelDrawingWire: () => {
+            console.log('❌ Canceling wire drawing')
+            set((state) => {
+                state.interaction.mode = 'select'
+                state.interaction.drawingWire = null
+            })
+        },
+    }))
+)

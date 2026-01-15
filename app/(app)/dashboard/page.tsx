@@ -31,101 +31,121 @@ export default async function DashboardPage() {
     const tasksDueToday = myTasks.filter(t => t.due_date?.startsWith(today)).length
 
     return (
-        <div className="p-8">
+        <div className="p-8 min-h-screen bg-[#0C0C0C] tactical-grid">
             {/* Welcome Header */}
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold text-white">
-                    Welcome back, {profile.full_name || profile.email.split('@')[0]}!
-                </h1>
-                <p className="text-slate-400 mt-2">Here's what's happening with your projects.</p>
+            <div className="mb-8 flex items-end justify-between border-b border-[rgba(212,168,83,0.2)] pb-4">
+                <div>
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className="w-2 h-2 bg-[#D4A853] animate-pulse" />
+                        <span className="text-[10px] font-mono text-[#D4A853] tracking-[0.2em] uppercase">
+                            COMMAND CENTER
+                        </span>
+                    </div>
+                    <h1 className="text-3xl font-bold text-[#E5E5E5] tracking-tight uppercase">
+                        {profile.full_name || profile.email.split('@')[0]}
+                    </h1>
+                </div>
+                <div className="text-right">
+                    <p className="text-[10px] font-mono text-[#6B6B6B] tracking-wider uppercase">
+                        LOCAL TIME
+                    </p>
+                    <p className="text-xl font-mono text-[#4ADE80]">
+                        {new Date().toLocaleTimeString('en-US', { hour12: false })}
+                    </p>
+                </div>
             </div>
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                <Card className="bg-gradient-to-br from-blue-600/20 to-blue-800/20 border-blue-500/20">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-sm text-blue-300">Active Projects</p>
-                            <p className="text-3xl font-bold text-white mt-1">{projects.length}</p>
-                        </div>
-                        <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
-                            <svg className="w-6 h-6 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                            </svg>
-                        </div>
+                {/* Active Projects */}
+                <div className="tactical-panel p-4 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
+                        <svg className="w-16 h-16 text-[#3B82F6]" fill="currentColor" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" /></svg>
                     </div>
-                </Card>
+                    <p className="data-label text-[#3B82F6] mb-1">ACTIVE OPS</p>
+                    <p className="text-3xl font-bold text-[#E5E5E5] font-mono">{projects.length}</p>
+                    <div className="mt-2 text-[10px] font-mono text-[#6B6B6B] flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 bg-[#3B82F6] rounded-full" />
+                        <span>OPERATIONAL</span>
+                    </div>
+                </div>
 
-                <Card className="bg-gradient-to-br from-purple-600/20 to-purple-800/20 border-purple-500/20">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-sm text-purple-300">My Open Tasks</p>
-                            <p className="text-3xl font-bold text-white mt-1">{myTasks.length}</p>
-                        </div>
-                        <div className="w-12 h-12 rounded-xl bg-purple-500/20 flex items-center justify-center">
-                            <svg className="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                            </svg>
-                        </div>
+                {/* Open Tasks */}
+                <div className="tactical-panel p-4 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
+                        <svg className="w-16 h-16 text-[#A855F7]" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" /></svg>
                     </div>
-                </Card>
+                    <p className="data-label text-[#A855F7] mb-1">ASSIGNED OBJECTIVES</p>
+                    <p className="text-3xl font-bold text-[#E5E5E5] font-mono">{myTasks.length}</p>
+                    <div className="mt-2 text-[10px] font-mono text-[#6B6B6B] flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 bg-[#A855F7] rounded-full" />
+                        <span>PENDING</span>
+                    </div>
+                </div>
 
-                <Card className="bg-gradient-to-br from-amber-600/20 to-amber-800/20 border-amber-500/20">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-sm text-amber-300">Due Today</p>
-                            <p className="text-3xl font-bold text-white mt-1">{tasksDueToday}</p>
-                        </div>
-                        <div className="w-12 h-12 rounded-xl bg-amber-500/20 flex items-center justify-center">
-                            <svg className="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                        </div>
+                {/* Due Today */}
+                <div className="tactical-panel p-4 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
+                        <svg className="w-16 h-16 text-[#F59E0B]" fill="currentColor" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" /></svg>
                     </div>
-                </Card>
+                    <p className="data-label text-[#F59E0B] mb-1">CRITICAL DEADLINES</p>
+                    <p className="text-3xl font-bold text-[#E5E5E5] font-mono">{tasksDueToday}</p>
+                    <div className="mt-2 text-[10px] font-mono text-[#F59E0B] flex items-center gap-1 animate-pulse">
+                        <span className="w-1.5 h-1.5 bg-[#F59E0B] rounded-full" />
+                        <span>IMMEDIATE ACTION</span>
+                    </div>
+                </div>
 
-                <Card className="bg-gradient-to-br from-emerald-600/20 to-emerald-800/20 border-emerald-500/20">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-sm text-emerald-300">Active Sprints</p>
-                            <p className="text-3xl font-bold text-white mt-1">{activeSprints.length}</p>
-                        </div>
-                        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-                            <svg className="w-6 h-6 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
-                        </div>
+                {/* Active Sprints */}
+                <div className="tactical-panel p-4 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
+                        <svg className="w-16 h-16 text-[#4ADE80]" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
                     </div>
-                </Card>
+                    <p className="data-label text-[#4ADE80] mb-1">ACTIVE CAMPAIGNS</p>
+                    <p className="text-3xl font-bold text-[#E5E5E5] font-mono">{activeSprints.length}</p>
+                    <div className="mt-2 text-[10px] font-mono text-[#6B6B6B] flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 bg-[#4ADE80] rounded-full" />
+                        <span>IN PROGRESS</span>
+                    </div>
+                </div>
             </div>
 
             <div className="grid lg:grid-cols-3 gap-6">
                 {/* My Tasks */}
                 <div className="lg:col-span-2">
-                    <Card padding="none">
-                        <div className="p-4 border-b border-slate-700/50 flex items-center justify-between">
-                            <h2 className="font-semibold text-white">My Tasks</h2>
-                            <Link href="/projects" className="text-sm text-blue-400 hover:underline">
-                                View All
+                    <div className="tactical-panel h-full flex flex-col">
+                        <div className="p-4 border-b border-[rgba(212,168,83,0.15)] flex items-center justify-between bg-[rgba(212,168,83,0.02)]">
+                            <h2 className="text-[#D4A853] font-mono text-xs tracking-widest uppercase flex items-center gap-2">
+                                <span className="text-lg">◈</span> OBJECTIVE LIST
+                            </h2>
+                            <Link href="/projects" className="text-[10px] font-mono text-[#6B6B6B] hover:text-[#D4A853] hover:underline uppercase tracking-wider">
+                                View All Ops
                             </Link>
                         </div>
                         {myTasks.length === 0 ? (
-                            <div className="p-8 text-center text-slate-400">
-                                No open tasks assigned to you
+                            <div className="p-8 text-center text-[#6B6B6B] font-mono text-xs tracking-wider">
+                                NO ACTIVE OBJECTIVES ASSIGNED
                             </div>
                         ) : (
-                            <div className="divide-y divide-slate-700/30">
+                            <div className="divide-y divide-[rgba(212,168,83,0.1)]">
                                 {myTasks.slice(0, 5).map((task) => (
                                     <Link
                                         key={task.id}
                                         href={`/projects/${task.project_id}/tasks/${task.id}`}
-                                        className="flex items-center justify-between p-4 hover:bg-slate-800/30 transition-colors"
+                                        className="flex items-center justify-between p-4 hover:bg-[rgba(212,168,83,0.05)] transition-colors group"
                                     >
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-medium text-white truncate">{task.title}</p>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[8px] font-mono text-[#D4A853] bg-[#D4A853]/10 px-1 border border-[#D4A853]/20">
+                                                    TSK-{task.id.slice(0, 4)}
+                                                </span>
+                                                <p className="text-sm font-medium text-[#E5E5E5] truncate font-mono group-hover:text-[#D4A853] transition-colors">
+                                                    {task.title}
+                                                </p>
+                                            </div>
                                             {task.due_date && (
-                                                <p className="text-xs text-slate-400 mt-1">
-                                                    Due: {new Date(task.due_date).toLocaleDateString()}
+                                                <p className="text-[10px] text-[#6B6B6B] mt-1 font-mono pl-14">
+                                                    ETA: {new Date(task.due_date).toLocaleDateString().toUpperCase()}
                                                 </p>
                                             )}
                                         </div>
@@ -134,53 +154,62 @@ export default async function DashboardPage() {
                                 ))}
                             </div>
                         )}
-                    </Card>
+                    </div>
                 </div>
 
                 {/* Quick Actions */}
                 <div className="space-y-6">
-                    <Card>
-                        <h2 className="font-semibold text-white mb-4">Quick Actions</h2>
+                    <div className="tactical-panel p-4">
+                        <h2 className="text-[#D4A853] font-mono text-xs tracking-widest uppercase mb-4 flex items-center gap-2">
+                            <span className="text-lg">⌘</span> QUICK ACTIONS
+                        </h2>
                         <div className="space-y-2">
-                            <Link href="/projects" className="block">
-                                <Button variant="secondary" className="w-full justify-start">
-                                    <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                                    </svg>
-                                    View Projects
+                            {/* Canvas / Battlefield Button */}
+                            <Link href="/upload" className="block">
+                                <Button className="w-full justify-start bg-gradient-to-r from-[#D4A853]/20 to-[#D4A853]/10 border-[#D4A853]/50 text-[#D4A853] hover:border-[#D4A853] hover:shadow-[0_0_15px_rgba(212,168,83,0.2)] tactical-button">
+                                    <span className="mr-2">🤖</span>
+                                    AI INTEL UPLOAD
                                 </Button>
                             </Link>
+
+                            <Link href="/projects" className="block">
+                                <Button variant="secondary" className="w-full justify-start tactical-button text-[#6B6B6B] border-[rgba(212,168,83,0.2)] hover:text-[#E5E5E5]">
+                                    <span className="mr-2">📂</span>
+                                    VIEW OPERATIONS
+                                </Button>
+                            </Link>
+
                             {isAdmin && (
                                 <Link href="/projects/new" className="block">
-                                    <Button className="w-full justify-start">
-                                        <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                        </svg>
-                                        New Project
+                                    <Button className="w-full justify-start tactical-button text-[#6B6B6B] border-[rgba(212,168,83,0.2)] hover:text-[#E5E5E5]">
+                                        <span className="mr-2">✚</span>
+                                        NEW OPERATION
                                     </Button>
                                 </Link>
                             )}
                         </div>
-                    </Card>
+                    </div>
 
                     {/* Active Sprints */}
-                    <Card>
-                        <h2 className="font-semibold text-white mb-4">Active Sprints</h2>
+                    <div className="tactical-panel p-4">
+                        <h2 className="text-[#4ADE80] font-mono text-xs tracking-widest uppercase mb-4 flex items-center gap-2">
+                            <span className="text-lg">⟳</span> ACTIVE SPRINTS
+                        </h2>
                         {activeSprints.length === 0 ? (
-                            <p className="text-sm text-slate-400">No active sprints</p>
+                            <p className="text-[10px] text-[#6B6B6B] font-mono tracking-wider">NO ACTIVE CAMPAIGNS</p>
                         ) : (
                             <div className="space-y-3">
                                 {activeSprints.map((sprint) => (
-                                    <div key={sprint.id} className="p-3 rounded-lg bg-slate-800/50">
-                                        <p className="text-sm font-medium text-white">{sprint.name}</p>
-                                        <p className="text-xs text-slate-400 mt-1">
+                                    <div key={sprint.id} className="p-3 bg-[#0A0A0A] border border-[rgba(74,222,128,0.2)] border-l-2 border-l-[#4ADE80]">
+                                        <p className="text-xs font-mono font-bold text-[#E5E5E5] uppercase">{sprint.name}</p>
+                                        <p className="text-[9px] text-[#4ADE80] mt-1 font-mono tracking-wider">
                                             {new Date(sprint.start_date).toLocaleDateString()} - {new Date(sprint.end_date).toLocaleDateString()}
                                         </p>
                                     </div>
                                 ))}
                             </div>
                         )}
-                    </Card>
+                    </div>
                 </div>
             </div>
         </div>

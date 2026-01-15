@@ -69,7 +69,7 @@ export function StaticWireLayer() {
     }, [blocks])
 
     return (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-visible">
+        <svg className="absolute top-0 left-0 w-px h-px overflow-visible pointer-events-none z-0">
             <defs>
                 <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
                     <polygon points="0 0, 10 3.5, 0 7" fill="#3B82F6" />

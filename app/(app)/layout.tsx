@@ -15,7 +15,7 @@ export default async function AppLayout({
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+        <div className="min-h-screen bg-[#050505] text-slate-200 selection:bg-[#D4A853]/30">
             <Sidebar />
             <Topbar user={{
                 email: profile.email,

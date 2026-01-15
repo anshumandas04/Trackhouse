@@ -138,53 +138,80 @@ export default function KanbanBoard({ projectId, sprintId, initialTasks }: Kanba
     }
 
     return (
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-4 gap-4 pb-20 overflow-x-auto">
             {STATUSES.map((status) => (
                 <div
                     key={status}
-                    className={`bg-slate-800 rounded-lg p-4 border-t-4 ${STATUS_COLORS[status]}`}
+                    className="bg-[#0A0A0B]/50 border border-[#333] rounded-sm p-3"
                     onDrop={(e) => handleDrop(e, status)}
                     onDragOver={handleDragOver}
                 >
-                    <h3 className="font-semibold mb-3 flex justify-between">
-                        <span>{STATUS_LABELS[status]}</span>
-                        <span className="text-gray-400">{tasksByStatus[status].length}</span>
-                    </h3>
-                    <div className="space-y-2 min-h-[100px]">
+                    {/* Header */}
+                    <div className={`mb-4 pb-2 border-b-2 flex justify-between items-end ${STATUS_COLORS[status]}`}>
+                        <h3 className="font-mono text-xs uppercase tracking-widest text-slate-400">
+                            {STATUS_LABELS[status]}
+                        </h3>
+                        <span className="bg-[#1A1A1A] text-slate-500 text-[10px] px-1.5 py-0.5 rounded border border-[#333] font-mono">
+                            {tasksByStatus[status].length}
+                        </span>
+                    </div>
+
+                    <div className="space-y-3 min-h-[200px]">
                         {tasksByStatus[status].map((task) => (
                             <div
                                 key={task.id}
                                 draggable
                                 onDragStart={() => handleDragStart(task)}
-                                className={`bg-slate-700 hover:bg-slate-600 p-3 rounded cursor-grab active:cursor-grabbing ${updating === task.id ? 'opacity-50' : ''
-                                    } ${draggedTask?.id === task.id ? 'opacity-30' : ''}`}
+                                className={`
+                                    group relative bg-[#121212] hover:bg-[#171717] border border-[#333] hover:border-[#555] 
+                                    p-3 rounded-sm cursor-grab active:cursor-grabbing transition-all duration-200
+                                    ${updating === task.id ? 'opacity-50 ring-1 ring-blue-500' : ''} 
+                                    ${draggedTask?.id === task.id ? 'opacity-20' : ''}
+                                `}
                             >
+                                {/* Left Status Indicator Strip */}
+                                <div className={`absolute left-0 top-0 bottom-0 w-[2px] rounded-l-sm ${PRIORITY_COLORS[task.priority]?.replace('bg-', 'bg-') || 'bg-gray-600'}`} />
+
                                 <Link
                                     href={`/projects/${projectId}/tasks/${task.id}`}
-                                    className="block"
+                                    className="block pl-2" // Add padding left for strip
                                     onClick={(e) => e.stopPropagation()}
                                 >
-                                    <div className="font-medium text-sm">{task.title}</div>
-                                    <div className="flex justify-between items-center mt-2">
-                                        <span className={`text-xs px-1.5 py-0.5 rounded ${PRIORITY_COLORS[task.priority] || 'bg-gray-600'}`}>
-                                            {task.priority}
-                                        </span>
+                                    <div className="text-xs text-slate-500 font-mono mb-1 flex justify-between">
+                                        <span>TSK-{task.id.slice(0, 4)}</span>
+                                        {task.due_date && (
+                                            <span>
+                                                {new Date(task.due_date).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="text-sm font-medium text-slate-200 group-hover:text-[#D4A853] transition-colors line-clamp-2">
+                                        {task.title}
+                                    </div>
+
+                                    <div className="flex justify-between items-center mt-3 pt-2 border-t border-[#222]">
+                                        <div className="flex items-center gap-1.5">
+                                            {/* Priority Dot */}
+                                            <div className={`w-1.5 h-1.5 rounded-full ${PRIORITY_COLORS[task.priority] || 'bg-gray-600'}`} />
+                                            <span className="text-[10px] uppercase tracking-wide text-slate-500">
+                                                {task.priority}
+                                            </span>
+                                        </div>
+
                                         {task.assignee && (
-                                            <span className="text-xs text-gray-400 truncate max-w-[80px]">
+                                            <span className="text-[10px] font-mono text-slate-500 bg-[#1A1A1A] px-1.5 py-0.5 rounded border border-[#2A2A2A]">
                                                 {task.assignee.full_name || task.assignee.email.split('@')[0]}
                                             </span>
                                         )}
                                     </div>
-                                    {task.due_date && (
-                                        <div className="text-xs text-gray-500 mt-1">
-                                            Due: {new Date(task.due_date).toLocaleDateString()}
-                                        </div>
-                                    )}
                                 </Link>
                             </div>
                         ))}
                         {tasksByStatus[status].length === 0 && (
-                            <p className="text-gray-500 text-sm text-center py-4">Drop tasks here</p>
+                            <div className="h-full flex items-center justify-center border-2 border-dashed border-[#222] rounded-sm m-2 opacity-50">
+                                <p className="text-[#333] text-[10px] uppercase tracking-widest py-8">No Intel</p>
+                            </div>
                         )}
                     </div>
                 </div>

@@ -68,7 +68,6 @@ export default async function CanvasPage({ params }: CanvasPageProps) {
             <div className="flex-1 overflow-hidden">
                 <CanvasContainer
                     canvasId={canvasId}
-                    canvasName={canvas.name}
                     initialBlocks={blocks || []}
                     initialWires={wires || []}
                 />

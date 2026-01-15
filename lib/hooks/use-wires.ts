@@ -1,154 +1,64 @@
 'use client'
 
-import { useState, useCallback } from 'react'
-import { createClient } from '@/utils/supabase/client'
-
-export interface Wire {
-    id: string
-    canvas_id: string
-    source_block_id: string
-    target_block_id: string
-    source_anchor: 'top' | 'bottom' | 'left' | 'right'
-    target_anchor: 'top' | 'bottom' | 'left' | 'right'
-    wire_type: 'depends_on' | 'blocked_by' | 'related' | 'sequence'
-    label?: string | null
-    line_style: 'solid' | 'dashed'
-}
+import { useCallback } from 'react'
+import { useCanvasStore } from '@/lib/store/canvas-store'
+export type { Wire } from '@/lib/store/canvas-store'
 
 interface UseWiresOptions {
     canvasId: string
     initialWires?: Wire[]
 }
 
-export function useWires({ canvasId, initialWires = [] }: UseWiresOptions) {
-    const [wires, setWires] = useState<Wire[]>(initialWires)
-    const [isDrawing, setIsDrawing] = useState(false)
-    const [drawingWire, setDrawingWire] = useState<{
-        sourceBlockId: string
-        sourceAnchor: Wire['source_anchor']
-        mouseX: number
-        mouseY: number
-    } | null>(null)
+export function useWires({ canvasId }: UseWiresOptions) {
+    // Select state
+    const wires = useCanvasStore((state) => state.wires)
+    const isDrawing = useCanvasStore((state) => state.interaction.mode === 'draw_wire')
+    const drawingWire = useCanvasStore((state) => state.interaction.drawingWire)
 
-    const supabase = createClient()
+    // Select actions
+    const addWire = useCanvasStore((state) => state.addWire)
+    const deleteWireStore = useCanvasStore((state) => state.deleteWire)
+    const updateWireStore = useCanvasStore((state) => state.updateWire)
+    const startDrawingWire = useCanvasStore((state) => state.startDrawingWire)
+    const updateDrawingWire = useCanvasStore((state) => state.updateDrawingWire)
+    const completeDrawingWire = useCanvasStore((state) => state.completeDrawingWire)
+    const cancelDrawingWire = useCanvasStore((state) => state.cancelDrawingWire)
 
-    // Start drawing a wire from a block anchor
+    // Handlers
     const startDrawing = useCallback((
         sourceBlockId: string,
         sourceAnchor: Wire['source_anchor'],
         mouseX: number,
         mouseY: number
     ) => {
-        setIsDrawing(true)
-        setDrawingWire({ sourceBlockId, sourceAnchor, mouseX, mouseY })
-    }, [])
+        startDrawingWire(sourceBlockId, sourceAnchor, mouseX, mouseY)
+    }, [startDrawingWire])
 
-    // Update drawing position
     const updateDrawing = useCallback((mouseX: number, mouseY: number) => {
-        if (!isDrawing || !drawingWire) return
-        setDrawingWire((prev) => prev ? { ...prev, mouseX, mouseY } : null)
-    }, [isDrawing, drawingWire])
+        // Note: CanvasViewport typically handles this for the active wire visual,
+        // but we expose it if needed manually.
+        updateDrawingWire(mouseX, mouseY)
+    }, [updateDrawingWire])
 
-    // Complete wire connection
     const completeDrawing = useCallback(async (
         targetBlockId: string,
         targetAnchor: Wire['target_anchor']
     ) => {
-        if (!isDrawing || !drawingWire) return
+        completeDrawingWire(targetBlockId, targetAnchor)
+    }, [completeDrawingWire])
 
-        // Don't connect to self
-        if (drawingWire.sourceBlockId === targetBlockId) {
-            setIsDrawing(false)
-            setDrawingWire(null)
-            return
-        }
-
-        // Check for duplicate
-        const exists = wires.some(
-            (w) =>
-                w.source_block_id === drawingWire.sourceBlockId &&
-                w.target_block_id === targetBlockId
-        )
-        if (exists) {
-            setIsDrawing(false)
-            setDrawingWire(null)
-            return
-        }
-
-        const newWire: Partial<Wire> = {
-            canvas_id: canvasId,
-            source_block_id: drawingWire.sourceBlockId,
-            target_block_id: targetBlockId,
-            source_anchor: drawingWire.sourceAnchor,
-            target_anchor: targetAnchor,
-            wire_type: 'depends_on',
-            line_style: 'solid',
-        }
-
-        // Optimistic add
-        const tempId = `temp-${Date.now()}`
-        const optimisticWire = { ...newWire, id: tempId } as Wire
-        setWires((prev) => [...prev, optimisticWire])
-
-        setIsDrawing(false)
-        setDrawingWire(null)
-
-        // Persist
-        const { data, error } = await supabase
-            .from('wires')
-            .insert(newWire)
-            .select()
-            .single()
-
-        if (error) {
-            console.error('Failed to create wire:', error)
-            setWires((prev) => prev.filter((w) => w.id !== tempId))
-            return
-        }
-
-        // Replace temp with real
-        setWires((prev) =>
-            prev.map((w) => (w.id === tempId ? (data as Wire) : w))
-        )
-    }, [isDrawing, drawingWire, canvasId, wires])
-
-    // Cancel drawing
     const cancelDrawing = useCallback(() => {
-        setIsDrawing(false)
-        setDrawingWire(null)
-    }, [])
+        cancelDrawingWire()
+    }, [cancelDrawingWire])
 
-    // Delete wire
-    const deleteWire = useCallback(async (wireId: string) => {
-        setWires((prev) => prev.filter((w) => w.id !== wireId))
+    const deleteWire = useCallback((wireId: string) => {
+        deleteWireStore(wireId)
+    }, [deleteWireStore])
 
-        const { error } = await supabase
-            .from('wires')
-            .delete()
-            .eq('id', wireId)
+    const updateWire = useCallback((wireId: string, updates: Partial<Wire>) => {
+        updateWireStore(wireId, updates)
+    }, [updateWireStore])
 
-        if (error) {
-            console.error('Failed to delete wire:', error)
-        }
-    }, [])
-
-    // Update wire
-    const updateWire = useCallback(async (wireId: string, updates: Partial<Wire>) => {
-        setWires((prev) =>
-            prev.map((w) => (w.id === wireId ? { ...w, ...updates } : w))
-        )
-
-        const { error } = await supabase
-            .from('wires')
-            .update(updates)
-            .eq('id', wireId)
-
-        if (error) {
-            console.error('Failed to update wire:', error)
-        }
-    }, [])
-
-    // Get wires for a specific block
     const getWiresForBlock = useCallback((blockId: string) => {
         return {
             outgoing: wires.filter((w) => w.source_block_id === blockId),

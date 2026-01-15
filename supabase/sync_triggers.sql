@@ -13,8 +13,8 @@ BEGIN
     SET
       title = NEW.title,
       description = NEW.description,
-      status = NEW.status::task_status, -- Cast text to enum
-      priority = NEW.priority,
+      status = COALESCE(NEW.status, 'todo')::task_status, -- Cast text to enum
+      priority = COALESCE(NEW.priority, 'medium'),
       assignee_id = NEW.owner_id,
       due_date = NEW.end_time,
       updated_at = NOW()

@@ -43,30 +43,37 @@ export default async function SprintDetailPage({ params }: SprintDetailPageProps
     const deleteSprintWithIds = deleteSprint.bind(null, projectId, sprintId)
 
     return (
-        <div className="p-8">
-            <div className="flex justify-between items-center mb-8">
+        <div className="p-8 font-sans">
+            {/* Mission Header */}
+            <div className="flex justify-between items-start mb-12 border-b border-[#333] pb-6">
                 <div>
-                    <Link href={`/projects/${projectId}`} className="text-blue-400 hover:underline text-sm">
-                        ← Back to Project
+                    <Link href={`/projects/${projectId}`} className="text-[#666] hover:text-[#D4A853] text-xs font-mono uppercase tracking-widest mb-2 inline-block transition-colors">
+                        &lt; Return to Operation
                     </Link>
-                    <h1 className="text-3xl font-bold mt-2">{sprint.name}</h1>
-                    <p className="text-gray-400 mt-2">
-                        {new Date(sprint.start_date).toLocaleDateString()} - {new Date(sprint.end_date).toLocaleDateString()}
+                    <div className="flex items-center gap-4 mt-2">
+                        <h1 className="text-4xl font-bold text-slate-100 tracking-tight">
+                            {sprint.name}
+                        </h1>
+                        <span className={`text-[10px] px-2 py-0.5 rounded border uppercase tracking-widest font-mono ${sprint.status === 'active' ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' :
+                                sprint.status === 'completed' ? 'bg-green-500/10 text-green-400 border-green-500/30' :
+                                    'bg-gray-500/10 text-gray-400 border-gray-500/30'
+                            }`}>
+                            {sprint.status}
+                        </span>
+                    </div>
+                    <p className="text-[#666] font-mono text-xs mt-2 uppercase tracking-wide">
+                        TIMEFRAME: <span className="text-slate-400">{new Date(sprint.start_date).toLocaleDateString()}</span> — <span className="text-slate-400">{new Date(sprint.end_date).toLocaleDateString()}</span>
                     </p>
                 </div>
-                <div className="flex gap-2 items-center">
-                    <span className={`text-xs px-2 py-1 rounded ${sprint.status === 'active' ? 'bg-blue-600' :
-                        sprint.status === 'completed' ? 'bg-green-600' : 'bg-gray-600'
-                        }`}>
-                        {sprint.status}
-                    </span>
+
+                <div className="flex gap-3">
                     {isAdmin && (
                         <>
                             <Link
                                 href={`/projects/${projectId}/sprints/${sprintId}/edit`}
-                                className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded text-sm"
+                                className="border border-[#333] hover:border-[#D4A853] text-slate-400 hover:text-[#D4A853] px-4 py-2 rounded-sm text-xs font-mono uppercase tracking-wider transition-all"
                             >
-                                Edit
+                                Configure
                             </Link>
                             <DeleteButton action={deleteSprintWithIds} itemName="sprint" />
                         </>
@@ -74,14 +81,17 @@ export default async function SprintDetailPage({ params }: SprintDetailPageProps
                 </div>
             </div>
 
-            {/* Kanban Board */}
-            <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-semibold">Sprint Board</h2>
+            {/* Board Controls */}
+            <div className="flex justify-between items-end mb-6">
+                <div>
+                    <h2 className="text-[#D4A853] text-sm font-mono uppercase tracking-[0.2em] mb-1">Tactical Board</h2>
+                    <p className="text-[#444] text-xs">Drag and drop assets to update status</p>
+                </div>
                 <Link
                     href={`/projects/${projectId}/tasks/new?sprint=${sprintId}`}
-                    className="bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-sm"
+                    className="bg-[#D4A853] text-black hover:bg-[#E5B964] px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-[0_0_15px_-3px_rgba(212,168,83,0.3)] transition-all"
                 >
-                    + Add Task
+                    <span>+ Deploy Asset</span>
                 </Link>
             </div>
 

@@ -1,8 +1,45 @@
 @import "tailwindcss";
 
+/* =============================================================================
+   HEISENCORE TACTICAL DESIGN SYSTEM
+   Military-Grade Visual Command Interface
+   ============================================================================= */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* === TACTICAL COLOR PALETTE === */
+  
+  /* Primary Backgrounds */
+  --background: #0C0C0C;
+  --background-elevated: #141414;
+  --background-panel: #1A1A1A;
+  --background-card: #1E1E1E;
+  
+  /* Accent Colors - Command Theme */
+  --accent-primary: #D4A853;      /* Tactical Gold/Amber */
+  --accent-secondary: #4ADE80;    /* Status Green */
+  --accent-danger: #EF4444;       /* Alert Red */
+  --accent-info: #3B82F6;         /* Intel Blue */
+  --accent-warning: #F59E0B;      /* Warning Amber */
+  
+  /* Military Olive Variants */
+  --olive-dark: #2D3B2D;
+  --olive-medium: #4A5D4A;
+  --olive-light: #6B7B6B;
+  
+  /* Text Colors */
+  --foreground: #E5E5E5;
+  --foreground-muted: #A0A0A0;
+  --foreground-dim: #6B6B6B;
+  
+  /* Border & Surface */
+  --border-subtle: rgba(212, 168, 83, 0.15);
+  --border-medium: rgba(212, 168, 83, 0.30);
+  --border-strong: rgba(212, 168, 83, 0.50);
+  
+  /* Glow Effects */
+  --glow-gold: rgba(212, 168, 83, 0.4);
+  --glow-green: rgba(74, 222, 128, 0.4);
+  --glow-red: rgba(239, 68, 68, 0.4);
 }
 
 @theme inline {
@@ -12,15 +49,197 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* === BASE STYLES === */
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'Geist', 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* === TACTICAL UTILITY CLASSES === */
+
+/* Scanline Effect */
+.tactical-scanline {
+  position: relative;
+  overflow: hidden;
+}
+.tactical-scanline::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(212, 168, 83, 0.03) 2px,
+    rgba(212, 168, 83, 0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 100;
+}
+
+/* Grid Pattern Overlay */
+.tactical-grid {
+  background-image: 
+    linear-gradient(rgba(212, 168, 83, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 168, 83, 0.05) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Corner Brackets Effect */
+.tactical-corners {
+  position: relative;
+}
+.tactical-corners::before,
+.tactical-corners::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--accent-primary);
+  opacity: 0.6;
+}
+.tactical-corners::before {
+  top: 0;
+  left: 0;
+  border-top: 2px solid;
+  border-left: 2px solid;
+}
+.tactical-corners::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 2px solid;
+  border-right: 2px solid;
+}
+
+/* Targeting Reticle Animation */
+@keyframes reticle-pulse {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+.tactical-reticle {
+  animation: reticle-pulse 2s ease-in-out infinite;
+}
+
+/* Status Indicator Pulse */
+@keyframes status-pulse {
+  0%, 100% { 
+    box-shadow: 0 0 4px var(--glow-green), 0 0 8px var(--glow-green);
+  }
+  50% { 
+    box-shadow: 0 0 8px var(--glow-green), 0 0 16px var(--glow-green);
+  }
+}
+
+.status-online {
+  animation: status-pulse 2s ease-in-out infinite;
+}
+
+/* Danger Pulse */
+@keyframes danger-pulse {
+  0%, 100% { 
+    box-shadow: 0 0 4px var(--glow-red), 0 0 8px var(--glow-red);
+  }
+  50% { 
+    box-shadow: 0 0 8px var(--glow-red), 0 0 16px var(--glow-red);
+  }
+}
+
+.status-danger {
+  animation: danger-pulse 1s ease-in-out infinite;
+}
+
+/* Tactical Panel Styling */
+.tactical-panel {
+  background: linear-gradient(180deg, var(--background-panel) 0%, var(--background) 100%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    0 4px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* Command Button */
+.tactical-button {
+  background: linear-gradient(180deg, var(--background-card) 0%, var(--background-panel) 100%);
+  border: 1px solid var(--border-medium);
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  transition: all 0.2s ease;
+}
+.tactical-button:hover {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 12px var(--glow-gold);
+  background: linear-gradient(180deg, var(--background-elevated) 0%, var(--background-card) 100%);
+}
+
+/* Intel Card */
+.intel-card {
+  background: var(--background-card);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-primary);
+  position: relative;
+}
+.intel-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent-primary), transparent);
+}
+
+/* Data Label */
+.data-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--foreground-dim);
+}
+
+/* Custom Scrollbar - Military Style */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+  border-left: 1px solid var(--border-subtle);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--olive-medium);
+  border-radius: 0;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}
+
+/* Selection */
+::selection {
+  background: rgba(212, 168, 83, 0.3);
+  color: var(--foreground);
+}
+
+/* Focus Ring - Tactical */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* === CLASSIFIED STAMP EFFECT === */
+.classified-stamp {
+  font-family: var(--font-mono);
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  color: var(--accent-danger);
+  border: 2px solid var(--accent-danger);
+  padding: 4px 12px;
+  transform: rotate(-3deg);
+  opacity: 0.8;
 }

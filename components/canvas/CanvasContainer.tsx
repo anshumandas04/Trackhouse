@@ -32,7 +32,7 @@ export default function CanvasContainer({ canvasId, initialBlocks = [], initialW
     // We can add Supabase subscription here later.
 
     return (
-        <div className="flex h-screen w-full bg-[#0A0A0B] overflow-hidden text-slate-200 font-sans">
+        <div className="flex flex-col h-screen w-full bg-[#0A0A0B] overflow-hidden text-slate-200 font-sans">
             {/* Header */}
             <HeisenHeader />
 

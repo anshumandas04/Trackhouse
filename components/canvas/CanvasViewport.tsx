@@ -91,22 +91,20 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
 
         // Drawing Wire takes precedence over block dragging
         // Drawing Wire with MAGNETIC SNAPPING
-        if (interaction.drawingWire) {
+        if (interaction.mode === 'draw_wire' && interaction.drawingWire) {
             const rect = containerRef.current?.getBoundingClientRect()
             if (rect) {
                 // Calculate raw canvas position
                 const rawX = (e.clientX - rect.left - viewport.x) / viewport.zoom
                 const rawY = (e.clientY - rect.top - viewport.y) / viewport.zoom
 
-                console.log('Updating wire drawing:', { rawX, rawY, mouseX: e.clientX, mouseY: e.clientY })
-
                 let finalX = rawX
                 let finalY = rawY
                 let snappedAnchor = undefined
 
-                // Snap Threshold: 30 pixels in screen space, converted to canvas space
-                // This gives a more forgiving snap distance
-                const SNAP_DIST = Math.max(15, 30 / viewport.zoom)
+                // Snap Threshold: Increased for better "Auto-lock" feeling
+                // Was 30, now 50 base pixels + scale compensation
+                const SNAP_DIST = Math.max(20, 50 / viewport.zoom)
 
                 // Check all other blocks for nearest anchor
                 const anchors: ('top' | 'bottom' | 'left' | 'right')[] = ['top', 'bottom', 'left', 'right']
@@ -118,9 +116,10 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
                     if (block.id === interaction.drawingWire.sourceBlockId) continue
 
                     // Quick bounding box check (more lenient)
+                    // Increased leniency to catch fast moves
                     const blockCenterX = block.x + block.width / 2
                     const blockCenterY = block.y + block.height / 2
-                    const maxDist = Math.max(block.width, block.height) / 2 + SNAP_DIST + 100
+                    const maxDist = Math.max(block.width, block.height) / 2 + SNAP_DIST + 150
                     if (Math.abs(blockCenterX - rawX) > maxDist) continue
                     if (Math.abs(blockCenterY - rawY) > maxDist) continue
 
@@ -150,6 +149,9 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
                     finalX = closestSnap.x
                     finalY = closestSnap.y
                     snappedAnchor = { blockId: closestSnap.blockId, anchor: closestSnap.anchor, x: closestSnap.x, y: closestSnap.y }
+                } else {
+                    // Auto-lock fallback: If inside a block, snap to center-ish (visual cue) or nearest border?
+                    // Rely on mouseUp to do the forceful snap.
                 }
 
                 updateDrawingWire(finalX, finalY, snappedAnchor)
@@ -175,78 +177,32 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
         const { interaction, viewport, blocks } = state
 
         // Wire drawing takes priority - handle it first
-        // BUT: If user clicks on a block, that will handle completion via Block component
-        // We only need to handle mouse up on background/canvas here
-        if (interaction.drawingWire) {
+        if (interaction.mode === 'draw_wire' && interaction.drawingWire) {
             // Check if click was on a block by seeing if default was prevented or propagation stopped
             // If not, this is a background click - check for snap or cancel
             let targetSnap = interaction.drawingWire.snappedAnchor
 
             // Always do a final check at current mouse position (even if we had a previous snap)
-            // This ensures we catch the connection even if mouse moved slightly
             const rect = containerRef.current?.getBoundingClientRect()
             if (rect) {
-                // Calculate canvas position of mouse
                 const rawX = (e.clientX - rect.left - viewport.x) / viewport.zoom
                 const rawY = (e.clientY - rect.top - viewport.y) / viewport.zoom
 
-                // Snap Threshold: very lenient on release - 50 pixels
-                const SNAP_DIST = Math.max(30, 50 / viewport.zoom)
+                // Snap Threshold: VERY lenient on release - 80 pixels (Auto-lock logic)
+                const SNAP_DIST = Math.max(40, 80 / viewport.zoom)
                 const anchors: ('top' | 'bottom' | 'left' | 'right')[] = ['top', 'bottom', 'left', 'right']
 
                 let closestSnap: { blockId: string; anchor: typeof anchors[number]; x: number; y: number; dist: number } | null = null
 
-                for (const block of blocks) {
-                    // Don't snap to self or source block
-                    if (block.id === interaction.drawingWire.sourceBlockId) continue
-
-                    // Quick bounding box check - very lenient
-                    const blockCenterX = block.x + block.width / 2
-                    const blockCenterY = block.y + block.height / 2
-                    const maxDist = Math.max(block.width, block.height) / 2 + SNAP_DIST + 150
-                    if (Math.abs(blockCenterX - rawX) > maxDist) continue
-                    if (Math.abs(blockCenterY - rawY) > maxDist) continue
-
-                    for (const anchor of anchors) {
-                        // Calculate anchor pos
-                        let ax = block.x
-                        let ay = block.y
-                        const w = block.width
-                        const h = block.height
-
-                        if (anchor === 'top') { ax += w / 2 }
-                        else if (anchor === 'bottom') { ax += w / 2; ay += h }
-                        else if (anchor === 'left') { ay += h / 2 }
-                        else if (anchor === 'right') { ax += w; ay += h / 2 }
-
-                        const dist = Math.hypot(rawX - ax, rawY - ay)
-
-                        // Track closest snap
-                        if (dist < SNAP_DIST && (!closestSnap || dist < closestSnap.dist)) {
-                            closestSnap = { blockId: block.id, anchor, x: ax, y: ay, dist }
-                        }
-                    }
-                }
-
-                // Use closest snap if found (overrides previous snap if closer)
-                if (closestSnap) {
-                    console.log('Found snap target on mouse up:', closestSnap)
-                    targetSnap = { blockId: closestSnap.blockId, anchor: closestSnap.anchor, x: closestSnap.x, y: closestSnap.y }
-                } else {
-                    // Fallback: check if mouse is over any block (even if not on anchor)
-                    // Find which block the mouse is over
+                if (!targetSnap) {
                     for (const block of blocks) {
                         if (block.id === interaction.drawingWire.sourceBlockId) continue
 
-                        // Check if mouse is within block bounds
-                        if (rawX >= block.x && rawX <= block.x + block.width &&
-                            rawY >= block.y && rawY <= block.y + block.height) {
+                        // Check if mouse is within block bounds OR close to it
+                        if (rawX >= block.x - SNAP_DIST && rawX <= block.x + block.width + SNAP_DIST &&
+                            rawY >= block.y - SNAP_DIST && rawY <= block.y + block.height + SNAP_DIST) {
 
-                            // Mouse is over this block - determine closest anchor
-                            const anchors: ('top' | 'bottom' | 'left' | 'right')[] = ['top', 'bottom', 'left', 'right']
-                            let bestAnchor: typeof anchors[number] = 'right'
-                            let minDist = Infinity
-
+                            // Find closest anchor on this block
                             for (const anchor of anchors) {
                                 let ax = block.x
                                 let ay = block.y
@@ -259,63 +215,41 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
                                 else if (anchor === 'right') { ax += w; ay += h / 2 }
 
                                 const dist = Math.hypot(rawX - ax, rawY - ay)
-                                if (dist < minDist) {
-                                    minDist = dist
-                                    bestAnchor = anchor
+                                if (dist < SNAP_DIST * 1.5) { // Extra sticky on release
+                                    if (!closestSnap || dist < closestSnap.dist) {
+                                        closestSnap = { blockId: block.id, anchor, x: ax, y: ay, dist }
+                                    }
                                 }
                             }
-
-                            console.log('Mouse is over block, using closest anchor:', { blockId: block.id, anchor: bestAnchor })
-                            let ax = block.x
-                            let ay = block.y
-                            const w = block.width
-                            const h = block.height
-
-                            if (bestAnchor === 'top') { ax += w / 2 }
-                            else if (bestAnchor === 'bottom') { ax += w / 2; ay += h }
-                            else if (bestAnchor === 'left') { ay += h / 2 }
-                            else if (bestAnchor === 'right') { ax += w; ay += h / 2 }
-
-                            targetSnap = { blockId: block.id, anchor: bestAnchor, x: ax, y: ay }
-                            break
                         }
                     }
-
-                    if (!targetSnap) {
-                        console.log('No block found at release position:', { rawX, rawY, SNAP_DIST })
+                    if (closestSnap) {
+                        targetSnap = { blockId: closestSnap.blockId, anchor: closestSnap.anchor, x: closestSnap.x, y: closestSnap.y }
                     }
                 }
             }
 
-            console.log('Mouse up during wire drawing, target snap:', targetSnap)
-
             if (targetSnap) {
-                // If we have a target at mouse position, complete immediately
-                console.log('✅ Completing wire connection to:', targetSnap.blockId, targetSnap.anchor)
-
+                console.log('✅ Auto-locking wire connection to:', targetSnap.blockId, targetSnap.anchor)
                 e.stopPropagation()
                 e.preventDefault()
-
                 const completeDrawingWire = useCanvasStore.getState().completeDrawingWire
                 completeDrawingWire(targetSnap.blockId, targetSnap.anchor)
-
                 return
             } else {
                 // No snap - user dropped wire in empty space
-                // OPEN QUICK CREATE MENU
-                console.log('✨ Opening Quick Create Menu at:', e.clientX, e.clientY)
+                console.log('✨ Opening Quick Create Menu')
                 setQuickMenu({
                     x: e.clientX,
                     y: e.clientY,
                     sourceBlockId: interaction.drawingWire.sourceBlockId,
                     sourceAnchor: interaction.drawingWire.sourceAnchor
                 })
-                // Do NOT cancel wire yet - wait for menu selection or close
                 return
             }
         }
 
-        // Handle block dragging (only if not drawing wire)
+        // Handle block dragging
         if (interaction.isDragging) {
             endDragBlock()
         }
@@ -331,6 +265,41 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
         }
     }, [handleMouseMove, handleMouseUp])
 
+    // Keyboard shortcuts
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Ignore if user is typing in an input or textarea
+            if (
+                document.activeElement instanceof HTMLInputElement ||
+                document.activeElement instanceof HTMLTextAreaElement ||
+                document.activeElement?.isContentEditable
+            ) {
+                return
+            }
+
+            // Shift + C: Auto Connect
+            if (e.shiftKey && (e.key === 'C' || e.key === 'c')) {
+                e.preventDefault()
+                useCanvasStore.getState().autoConnectNeighbor()
+            }
+
+            // Delete / Backspace: Delete selected item
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                const state = useCanvasStore.getState()
+                if (state.interaction.selectedBlockId) {
+                    e.preventDefault()
+                    state.deleteBlock(state.interaction.selectedBlockId)
+                } else if (state.interaction.selectedWireId) {
+                    e.preventDefault()
+                    state.deleteWire(state.interaction.selectedWireId)
+                }
+            }
+        }
+
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [])
+
     // Wheel listener
     useEffect(() => {
         const container = containerRef.current
@@ -345,7 +314,7 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
     return (
         <div
             ref={containerRef}
-            className="relative w-full h-full overflow-hidden bg-[#050506] cursor-grab active:cursor-grabbing font-mono text-sm selection:bg-cyan-500/30"
+            className="relative w-full h-full overflow-hidden bg-[#0A0A0A] cursor-grab active:cursor-grabbing font-mono text-sm selection:bg-[#D4A853]/30 tactical-grid"
             onMouseDown={handleMouseDown}
             data-canvas-bg
             onDragOver={(e) => {
@@ -356,8 +325,6 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
                 e.preventDefault()
                 const type = e.dataTransfer.getData('application/react-dnd-type')
 
-                // 1. Handle New Block Drop (from Palette) - existing logic might handle this or we add it
-                // 2. Handle Existing Task Drop (from Backlog)
                 if (type === 'existing_task') {
                     const taskJson = e.dataTransfer.getData('application/json-task')
                     if (taskJson) {
@@ -365,24 +332,18 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
                             const task = JSON.parse(taskJson)
                             const rect = containerRef.current?.getBoundingClientRect()
                             if (rect) {
-                                // Calculate position
                                 const x = (e.clientX - rect.left - viewport.x) / viewport.zoom
                                 const y = (e.clientY - rect.top - viewport.y) / viewport.zoom
 
-                                // Create Block from Task
                                 const newBlock = {
-                                    id: `block-${task.id}`, // Maintain link via ID or metadata? Better use UUID and link task_id
-                                    // Actually better to use a new UUID for the block, and set task_id
-                                    // But we need to import uuid here or use a helper. 
-                                    // Use crypto.randomUUID() which is standard in browsers now.
                                     id: crypto.randomUUID(),
                                     canvas_id: canvasId,
                                     task_id: task.id,
-                                    block_type: 'task', // Or derive from task type if we had it
+                                    block_type: 'task',
                                     title: task.title,
                                     status: task.status,
                                     priority: task.priority,
-                                    x: x - 110, // Center the 220px block
+                                    x: x - 110,
                                     y: y - 60,
                                     width: 220,
                                     height: 120,
@@ -391,67 +352,108 @@ export default function CanvasViewport({ canvasId }: CanvasViewportProps) {
                                     created_at: new Date().toISOString(),
                                     updated_at: new Date().toISOString()
                                 }
-
-                                // Add to store
-                                useCanvasStore.getState().addBlock(newBlock as any) // Type cast needed due to tight types
-
-                                // Persist
-                                const { createClient } = require('@/utils/supabase/client')
-                                const supabase = createClient()
-                                supabase.from('blocks').insert(newBlock).then()
+                                // Add to store (persistence handled in store)
+                                useCanvasStore.getState().addBlock(newBlock as any)
                             }
                         } catch (err) {
                             console.error('Failed to parse dropped task', err)
                         }
                     }
+                } else if (type && ['task', 'bug', 'feature', 'meeting', 'note', 'idea'].includes(type)) {
+                    // Handle new block creation from sidebar drag
+                    const rect = containerRef.current?.getBoundingClientRect()
+                    if (rect) {
+                        const x = (e.clientX - rect.left - viewport.x) / viewport.zoom
+                        const y = (e.clientY - rect.top - viewport.y) / viewport.zoom
+
+                        const newBlock = {
+                            id: crypto.randomUUID(),
+                            canvas_id: canvasId,
+                            block_type: type,
+                            title: `New ${type.charAt(0).toUpperCase() + type.slice(1)}`,
+                            status: 'todo',
+                            priority: 'medium',
+                            x: x - 110, // Center on mouse (assuming 220 width)
+                            y: y - 60,  // Center on mouse (assuming 120 height)
+                            width: 220,
+                            height: 120,
+                            is_time_locked: type === 'meeting',
+                            metadata: {},
+                            owner_id: null,
+                            created_at: new Date().toISOString(),
+                            updated_at: new Date().toISOString()
+                        }
+
+                        console.log('Dropping new block:', newBlock)
+                        useCanvasStore.getState().addBlock(newBlock as any)
+                    }
                 }
             }}
         >
-            {/* Ambient Background Effects */}
+            {/* === TACTICAL BACKGROUND === */}
             <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute top-[-50%] left-[-50%] w-[200%] h-[200%] bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.03),transparent_40%)]" />
-                <div className="absolute top-[20%] right-[-10%] w-[500px] h-[500px] bg-blue-900/5 blur-[100px] rounded-full" />
-                <div className="absolute bottom-[-10%] left-[20%] w-[600px] h-[600px] bg-purple-900/5 blur-[120px] rounded-full" />
+                {/* Radial Gradient - Command Center Glow */}
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(212,168,83,0.03),transparent_60%)]" />
+                {/* Corner Vignette */}
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(0,0,0,0.5)_100%)]" />
             </div>
 
-            {/* Transform Container */}
+            {/* === TRANSFORM CONTAINER === */}
             <div
                 className="absolute origin-top-left will-change-transform"
                 style={{
                     transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`
                 }}
             >
-                {/* 1. Time Grid (Bottom) */}
                 <TimeGrid zoom={1} viewMode="day" />
-
-                {/* 2. Static Wires (Z-0) */}
                 <StaticWireLayer />
-
-                {/* 3. Blocks (Z-10) */}
                 <BlockLayer />
-
             </div>
 
-            {/* 4. Active Wire (Screen Space Z-50) */}
+            {/* Active Wire Layer */}
             <ActiveWireLayer />
 
-            {/* HUD Controls */}
-            <div className="absolute bottom-6 right-6 bg-slate-900/90 backdrop-blur border border-slate-700/50 px-3 py-1.5 rounded-lg text-xs text-cyan-400 font-mono z-50">
-                {Math.round(viewport.zoom * 100)}%
+            {/* === TACTICAL HUD === */}
+            {/* Zoom Level */}
+            <div className="absolute bottom-4 right-4 flex items-center gap-2 bg-[#0C0C0C]/90 border border-[rgba(212,168,83,0.2)] px-3 py-1.5 z-50">
+                <span className="text-[8px] font-mono text-[#6B6B6B] tracking-wider">SCALE</span>
+                <span className="text-xs font-mono text-[#D4A853] tracking-wider">
+                    {Math.round(viewport.zoom * 100)}%
+                </span>
             </div>
 
-            {/* DEBUG OVERLAY - Remove after fixing */}
-            <div className="absolute top-20 right-6 pointer-events-none p-4 bg-black/50 text-[10px] text-green-400 font-mono z-[100] rounded">
-                <p>Mode: {interaction.mode}</p>
-                <p>Drawing: {interaction.drawingWire ? 'YES' : 'NO'}</p>
+            {/* Coordinates Display */}
+            <div className="absolute bottom-4 left-4 flex items-center gap-4 bg-[#0C0C0C]/90 border border-[rgba(212,168,83,0.2)] px-3 py-1.5 z-50">
+                <div className="flex items-center gap-1">
+                    <span className="text-[8px] font-mono text-[#6B6B6B]">X:</span>
+                    <span className="text-[10px] font-mono text-[#4ADE80]">{Math.round(-viewport.x)}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                    <span className="text-[8px] font-mono text-[#6B6B6B]">Y:</span>
+                    <span className="text-[10px] font-mono text-[#4ADE80]">{Math.round(-viewport.y)}</span>
+                </div>
+            </div>
+
+            {/* Status Indicator */}
+            <div className="absolute top-4 right-4 flex items-center gap-2 bg-[#0C0C0C]/90 border border-[rgba(74,222,128,0.3)] px-3 py-1.5 z-50">
+                <div className="w-1.5 h-1.5 bg-[#4ADE80] status-online" />
+                <span className="text-[9px] font-mono text-[#4ADE80] tracking-wider uppercase">
+                    BATTLEFIELD ACTIVE
+                </span>
+            </div>
+
+            {/* Mode Indicator */}
+            <div className="absolute top-4 left-4 flex items-center gap-2 bg-[#0C0C0C]/90 border border-[rgba(212,168,83,0.2)] px-3 py-1.5 z-50">
+                <span className="text-[9px] font-mono text-[#D4A853] tracking-wider uppercase">
+                    MODE: {interaction.mode.toUpperCase()}
+                </span>
                 {interaction.drawingWire && (
-                    <>
-                        <p>Src: {interaction.drawingWire.sourceBlockId.slice(0, 4)}</p>
-                        <p>MX: {Math.round(interaction.drawingWire.mouseX)}</p>
-                        <p>MY: {Math.round(interaction.drawingWire.mouseY)}</p>
-                    </>
+                    <span className="text-[9px] font-mono text-[#3B82F6] tracking-wider">
+                        [CONNECTING]
+                    </span>
                 )}
             </div>
+
             {/* Quick Create Menu */}
             {quickMenu && (
                 <QuickCreateMenu
